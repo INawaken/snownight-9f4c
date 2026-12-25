@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070B19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="一份来自冬夜水晶球的圣诞小礼物 · 今朝若是同淋雪，此生也算共白头 💗" />
+  <meta property="og:title" content="To: 储小猫 · 冬夜星光圣诞礼物" />
+  <meta property="og:description" content="在冬夜的水晶球里，藏了一棵为你点亮的星光圣诞树 🎄" />
+  <meta property="og:image" content="./assets/photos/bouquet.jpg" />
+  <title>To: 储小猫 · 冬夜星光圣诞礼物</title>
+
+  <!-- Non-blocking open-source Chinese & English book-serif fonts with graceful local fallbacks -->
+  <link rel="stylesheet" href="https://npm.elemecdn.com/lxgw-wenkai-screen-webfont/style.css" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" media="print" onload="this.media='all'" />
+
+  <link rel="stylesheet" href="./style.css" />
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/build/three.module.min.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- Hidden 300x300+ image for WeChat built-in link card thumbnail scraping -->
+  <div class="wx-share-thumb" aria-hidden="true">
+    <img src="./assets/photos/bouquet.jpg" alt="To 储小猫" />
+  </div>
+
+  <!-- Background Piano Music (CC-BY 4.0 Silent Night by Kevin MacLeod) -->
+  <audio id="bgm" src="./assets/audio/silent_night.mp3" loop preload="auto" playsinline webkit-playsinline></audio>
+
+  <!-- 3D WebGL Scene Container -->
+  <div id="webgl-container"></div>
+
+  <!-- Screen-space interactive markers projected onto the 4 3D Wish Stars -->
+  <div id="star-markers" class="hidden" aria-label="心愿星交互层"></div>
+
+  <!-- Subtle drag hint at start of Act 2 -->
+  <div id="gesture-hint" class="gesture-hint hidden">
+    <span>指尖滑动旋转水晶球 · 点亮树畔 4 颗心愿星</span>
+  </div>
+
+  <!-- Poetic whisper toast when snow swirls inside the crystal globe -->
+  <div id="snow-poem-toast" class="snow-poem-toast hidden" aria-live="polite">
+    <span>今朝若是同淋雪，此生也算共白头 💗</span>
+  </div>
+
+  <!-- Top Minimalist Glass HUD -->
+  <header id="hud-top" class="hud-top hidden">
+    <div class="brand-badge">
+      <span class="brand-en">MERRY CHRISTMAS · 2026</span>
+      <div class="brand-row">
+        <span class="brand-to">To: 储小猫</span>
+        <div class="star-pips" id="star-pips" title="心愿星点亮进度">
+          <span class="pip" data-idx="0">✦</span>
+          <span class="pip" data-idx="1">✦</span>
+          <span class="pip" data-idx="2">✦</span>
+          <span class="pip" data-idx="3">✦</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="album-btn" class="icon-btn" type="button" aria-label="回忆拍立得">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="3" y="4" width="18" height="16" rx="2.5" />
+          <circle cx="8.5" cy="9.5" r="1.5" />
+          <path d="M21 15l-4.5-4.5L7 20" />
+        </svg>
+      </button>
+      <button id="music-btn" class="icon-btn playing" type="button" aria-label="背景音乐开关">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Bottom Interactive Controls -->
+  <nav id="hud-bottom" class="hud-bottom hidden">
+    <button id="shake-btn" class="pill-btn" type="button">
+      <span class="pill-icon">❄️</span>
+      <span>飘雪八音盒</span>
+    </button>
+    <button id="firework-btn" class="pill-btn" type="button">
+      <span class="pill-icon">✨</span>
+      <span>漫天星雨</span>
+    </button>
+    <button id="letter-btn" class="pill-btn pill-primary" type="button">
+      <span class="pill-icon">💌</span>
+      <span id="letter-btn-text">致储小猫的信</span>
+    </button>
+  </nav>
+
+  <!-- Act 1: Winter Night Wax-Seal Envelope Intro Overlay -->
+  <section id="intro-overlay" class="intro-overlay">
+    <div class="ambient-stars" aria-hidden="true"></div>
+    <div class="envelope-card" id="envelope-card">
+      <p class="envelope-eyebrow">WINTER SOLSTICE &amp; CHRISTMAS · 2026</p>
+      <div class="envelope-divider"><span>✦</span></div>
+      <h1 class="envelope-title">To: 储小猫</h1>
+      <p class="envelope-subtitle">
+        在冬夜的八音盒水晶球里<br />
+        藏了一场与你同淋的雪，和一棵发光的圣诞树
+      </p>
+
+      <div class="seal-wrapper">
+        <button id="open-gift-btn" class="wax-seal-btn" type="button" disabled>
+          <span class="seal-ring"></span>
+          <span class="seal-inner">
+            <span class="seal-star">✦</span>
+            <span class="seal-label" id="loading-text">星光收集中...</span>
+          </span>
+        </button>
+      </div>
+
+      <p class="envelope-footnote" id="intro-footnote">建议开启声音 · 聆听冬夜八音盒</p>
+    </div>
+  </section>
+
+  <!-- Act 3: Wish Star & Memory Polaroid Card Modal -->
+  <div id="wish-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="wish-card">
+      <button class="modal-close" id="wish-close-btn" type="button" aria-label="关闭">✕</button>
+      <div class="wish-tag" id="wish-tag">WISH STAR · 01</div>
+      <div class="polaroid-frame" id="wish-polaroid">
+        <div class="polaroid-img-wrap">
+          <img id="wish-img" src="./assets/photos/bouquet.jpg" alt="冬日回忆" />
+        </div>
+        <div class="polaroid-caption" id="wish-caption">2026.12.05 · 予你一束温柔</div>
+      </div>
+      <h2 class="wish-title" id="wish-title">平安喜乐 · 四季有花</h2>
+      <p class="wish-body" id="wish-body"></p>
+      <div class="wish-footer">
+        <button id="wish-next-btn" class="gold-outline-btn" type="button">继续探索水晶球 ✦</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Act 4: Full Handwritten Christmas Letter Modal -->
+  <div id="letter-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="letter-paper">
+      <button class="modal-close" id="letter-close-btn" type="button" aria-label="关闭">✕</button>
+      <div class="letter-header">
+        <span class="letter-ornament">❄ ✦ ❄</span>
+        <p class="letter-en">MERRY CHRISTMAS &amp; BEST WISHES</p>
+      </div>
+      <div class="letter-content" id="letter-content">
+        <p class="letter-salutation">亲爱的储小猫：</p>
+        <p>展信佳，圣诞快乐！🎄</p>
+        <p>做这颗小小的冬夜水晶球时，我把初冬那束温柔的白玫瑰、花束前比心的瞬间，还有我们可可爱爱的小拼豆，都悄悄藏进了这片不会融化的雪地里。</p>
+        <p>如果你轻轻转动或者摇晃水晶球，漫天雪花飘落下来，会看见两只背着彼此小斜挎包的拼豆小家伙，正并肩站在发光的圣诞树下一起淋雪看星星。</p>
+        <p class="letter-poem">“今朝若是同淋雪，此生也算共白头 💗”</p>
+        <p class="letter-highlight">新的一岁，愿你眼里永远有星光，心里永远有热望；少一点烦恼，多一点偏爱，自在如风，一步一步，变成自己最喜欢、越来越好的模样。</p>
+        <p class="letter-signoff">
+          <span>圣诞快乐，岁岁常相伴 ✨</span>
+          <span class="letter-from">—— 永远盼你越来越好的人 · 2026.12.25</span>
+        </p>
+      </div>
+      <div class="letter-actions">
+        <button id="letter-firework-btn" class="gold-fill-btn" type="button">点亮漫天星雨 ✨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Memory Polaroid Gallery Modal -->
+  <div id="gallery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="gallery-sheet">
+      <button class="modal-close" id="gallery-close-btn" type="button" aria-label="关闭">✕</button>
+      <div class="gallery-head">
+        <p class="letter-en">WINTER MEMORIES</p>
+        <h3>藏在水晶球里的回忆碎片</h3>
+      </div>
+      <div class="gallery-grid">
+        <figure class="mini-polaroid tilt-left">
+          <img src="./assets/photos/bouquet.jpg" alt="初冬花束" loading="lazy" />
+          <figcaption>2026.12.05 · 予你一束白玫瑰</figcaption>
+        </figure>
+        <figure class="mini-polaroid tilt-right">
+          <img src="./assets/photos/heart.jpg" alt="比心时刻" loading="lazy" />
+          <figcaption>2026.12.05 · 岁岁常相见</figcaption>
+        </figure>
+        <figure class="mini-polaroid tilt-right">
+          <img src="./assets/photos/bead_baibai.jpg" alt="小狗拼豆" loading="lazy" />
+          <figcaption>Mard · 背小熊包的小可爱</figcaption>
+        </figure>
+        <figure class="mini-polaroid tilt-left">
+          <img src="./assets/photos/bead_bear.jpg" alt="小熊拼豆" loading="lazy" />
+          <figcaption>Mard · 背小狗包的小熊</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
